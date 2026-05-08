@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "odesli-cli"
+version = "0.1.0"
+description = "Cross-platform music ID lookup (MusicBrainz + Songlink)"
+requires-python = ">=3.10"
+dependencies = ["musicbrainzngs>=0.7"]
+
+[project.scripts]
+odesli = "odesli.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["odesli*"]
