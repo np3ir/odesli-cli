@@ -242,13 +242,45 @@ def cmd_artist(args):
                     continue
 
                 try:
-                    # Primary: direct TIDAL URL lookup (2 reqs, no ambiguity)
+                    # Primary: direct TIDAL URL lookup via MusicBrainz
                     artist_info, platforms = musicbrainz.lookup_by_tidal_id(tidal_id)
                     if not artist_info:
                         # Fallback: search by name + verify TIDAL URL
                         artist_info, platforms = musicbrainz.lookup_artist(name, tidal_id=tidal_id)
+
+                    if artist_info:
+                        # Supplement with Apple Music direct search if MB has no valid Apple ID
+                        from . import amapi as _amapi
+                        has_apple = any(
+                            p.get("platform") in ("Apple Music", "iTunes") and
+                            any(c.isdigit() for c in str(p.get("id", "")))
+                            for p in platforms
+                        )
+                        if not has_apple:
+                            match = _amapi.find_best_match(artist_info.get("name", name))
+                            if match:
+                                platforms = [p for p in platforms
+                                             if p.get("platform") not in ("Apple Music", "iTunes")]
+                                platforms.append({
+                                    "platform": "Apple Music",
+                                    "id":       match["apple_id"],
+                                    "url":      match["url"],
+                                })
+                                print(f"  [Apple Music] {match['name']} ({match['apple_id']})")
+                    else:
+                        # MusicBrainz failed entirely — try Apple Music direct search only
+                        from . import amapi as _amapi
+                        match = _amapi.find_best_match(name)
+                        if match:
+                            artist_info = {"name": match["name"], "id": ""}
+                            platforms = [
+                                {"platform": "Apple Music", "id": match["apple_id"], "url": match["url"]},
+                                {"platform": "TIDAL", "id": tidal_id, "url": f"https://tidal.com/artist/{tidal_id}"},
+                            ]
+                            print(f"  [Apple Music directo] {match['name']} ({match['apple_id']})")
+
                     if not artist_info:
-                        print(f"  No encontrado en MusicBrainz.")
+                        print(f"  No encontrado en MusicBrainz ni Apple Music.")
                         skipped += 1
                     else:
                         _print_artist(artist_info, platforms, args.ids_only)
